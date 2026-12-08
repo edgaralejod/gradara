@@ -30,8 +30,15 @@ sudo_ apt-get update -qq
 triple=$(gcc -dumpmachine)
 
 # 1. OpenModelica itself (the omc package's heavy dependencies are not needed: gcc compiles).
+#    The apt `release` index only keeps the newest patch; earlier patch .debs stay in pool/.
 mkdir -p "$work/om" "$work/deps"
-(cd "$work/om" && apt-get download "omc=$OM_VERSION-1" "omc-common=$OM_VERSION-1" "libomc=$OM_VERSION-1" "libomcsimulation=$OM_VERSION-1" >/dev/null)
+arch=$(dpkg --print-architecture)
+for pkg in omc omc-common libomc libomcsimulation; do
+  pa="$arch"; [ "$pkg" = omc-common ] && pa=all
+  (cd "$work/om" && apt-get download "$pkg=$OM_VERSION-1" >/dev/null 2>&1) || \
+    curl -fsSL -o "$work/om/${pkg}_${OM_VERSION}-1_${pa}.deb" \
+      "https://build.openmodelica.org/apt/pool/contrib-$VERSION_CODENAME/${pkg}_${OM_VERSION}-1_${pa}.deb"
+done
 
 # 2. Runtime libraries OpenModelica needs beyond glibc, the gcc runtime, zlib and
 #    OpenSSL, plus GNU make (omc builds each simulation with a makefile).

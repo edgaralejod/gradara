@@ -21,11 +21,19 @@ RUN set -eux; \
     curl -fsSL https://build.openmodelica.org/apt/openmodelica.asc | gpg --dearmor -o /usr/share/keyrings/openmodelica-keyring.gpg; \
     echo "deb [signed-by=/usr/share/keyrings/openmodelica-keyring.gpg] https://build.openmodelica.org/apt noble release" > /etc/apt/sources.list.d/openmodelica.list; \
     apt-get update -qq; \
-    apt-get install -y -qq --no-install-recommends gcc libc6-dev make python3 kmod \
-      "libomc=$OM_VERSION-1" "libomcsimulation=$OM_VERSION-1" "omc-common=$OM_VERSION-1" libblas3 liblapack3; \
     mkdir -p /tmp/pkgs; cd /tmp/pkgs; \
+    arch=$(dpkg --print-architecture); \
+    for pkg in omc omc-common libomc libomcsimulation; do \
+      pa="$arch"; [ "$pkg" = omc-common ] && pa=all; \
+      apt-get download "$pkg=$OM_VERSION-1" >/dev/null 2>&1 || \
+        curl -fsSL -o "${pkg}_${OM_VERSION}-1_${pa}.deb" \
+          "https://build.openmodelica.org/apt/pool/contrib-noble/${pkg}_${OM_VERSION}-1_${pa}.deb"; \
+    done; \
+    apt-get install -y -qq --no-install-recommends gcc libc6-dev make python3 kmod \
+      ./libomc_*.deb ./libomcsimulation_*.deb ./omc-common_*.deb libblas3 liblapack3; \
+    [ "$(dpkg-query -W -f '${Version}' libomc)" = "$OM_VERSION-1" ]; \
     # The omc package itself only adds /usr/bin/omc; its dependencies (clang, cmake) are not needed.
-    apt-get download "omc=$OM_VERSION-1"; dpkg -x omc_*.deb /tmp/omc; cp /tmp/omc/usr/bin/omc /usr/bin/omc; \
+    dpkg -x omc_*.deb /tmp/omc; cp /tmp/omc/usr/bin/omc /usr/bin/omc; \
     triple=$(gcc -dumpmachine); \
     ln -sf liblapack.so.3 /usr/lib/$triple/liblapack.so; ln -sf libblas.so.3 /usr/lib/$triple/libblas.so; \
     # Kernel: the Ubuntu generic kernel builds in virtio-blk/pci/console, squashfs and devtmpfs;
