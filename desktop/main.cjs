@@ -207,9 +207,10 @@ color:#1d3342;margin-bottom:6px}@media(prefers-color-scheme:dark){html,body{back
 </head><body><div><b>Gradara</b>Starting the local workspace…</div></body></html>`)}`;
 
 function isLocal(url) {
+  if (!port) return false;
   try {
     const parsed = new URL(url);
-    return parsed.hostname === '127.0.0.1' && Number(parsed.port) === port;
+    return parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1' && Number(parsed.port) === port;
   } catch {
     return false;
   }
@@ -244,10 +245,13 @@ function createWindow() {
     return { action: 'deny' };
   });
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!isLocal(url) && !url.startsWith('data:')) {
+    if (!isLocal(url) && url !== SPLASH) {
       event.preventDefault();
       if (/^https?:\/\//.test(url)) void shell.openExternal(url);
     }
+  });
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
   });
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -821,6 +825,9 @@ void app.whenReady().then(() => {
   });
   // The workbench needs no camera, microphone, location, or notifications.
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) =>
+    permission === 'clipboard-sanitized-write' && isLocal(requestingOrigin),
+  );
   buildMenu();
   if (SELF_TEST_REPORT) {
     // Watchdog: a hung start still produces a report instead of a stuck CI job.
